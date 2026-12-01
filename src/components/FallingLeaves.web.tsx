@@ -1,4 +1,3 @@
-
 import { FallingLeaves as WebFallingLeaves } from 'falling-leaves/react';
 
 import { FALLING_LEAVES_CONFIG } from './falling-leaves-config';
@@ -13,7 +12,7 @@ export default function FallingLeaves() {
       sway={FALLING_LEAVES_CONFIG.sway}
       rotationSpeed={FALLING_LEAVES_CONFIG.rotationSpeed}
       colors={FALLING_LEAVES_CONFIG.colors}
-      shapes={['maple']}
+      shapes={FALLING_LEAVES_CONFIG.shapes}
       opacity={FALLING_LEAVES_CONFIG.opacity}
       zIndex={1}
       respectReducedMotion
