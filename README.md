@@ -1,5 +1,5 @@
 # Autumn 🍂
-Karachi
+
 A calm, single-screen **Expo / React Native** app showing an autumn scene with falling leaves. Maple, oak, birch and ginkgo leaves tumble and drift over a warm sky and rolling hills, and the title fades in on top.
 
 It runs on **Android, iOS and the web** from one TypeScript codebase.
