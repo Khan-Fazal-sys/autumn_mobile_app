@@ -1,7 +1,9 @@
+import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
+  cancelAnimation,
   Easing,
   useAnimatedStyle,
   useReducedMotion,
@@ -18,6 +20,10 @@ import { LEAF_PATHS } from '@/components/leaf-shapes';
 import { useHydratedWidth } from '@/hooks/use-hydrated-width';
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+
+/** How long the intro stays fully visible before handing over to Login. */
+const INTRO_DURATION_MS = 5000;
+const INTRO_FADE_MS = 500;
 
 /** Fades its content up into place once on mount; with reduced motion it only fades. */
 function Reveal({ delay, children }: { delay: number; children: ReactNode }) {
@@ -54,42 +60,66 @@ export default function HomeScreen() {
   // Scale the title with the screen: ~64pt on phones, up to 132pt on desktop.
   const titleSize = Math.min(Math.max(width * 0.18, 64), 132);
   const bodyScale = Math.min(Math.max(width / 420, 1), 1.35);
+  const reducedMotion = useReducedMotion();
+  const screenOpacity = useSharedValue(1);
+
+  // After 5 seconds, fade the scene out to the cream app background and replace
+  // the route, so Back can never return to the intro. Timers are cleared on unmount.
+  useEffect(() => {
+    const fadeDuration = reducedMotion ? 0 : INTRO_FADE_MS;
+    const fadeTimer = setTimeout(() => {
+      screenOpacity.set(withTiming(0, { duration: fadeDuration, easing: Easing.out(Easing.quad) }));
+    }, INTRO_DURATION_MS);
+    const navigateTimer = setTimeout(() => {
+      router.replace('/login');
+    }, INTRO_DURATION_MS + fadeDuration);
+
+    return () => {
+      clearTimeout(fadeTimer);
+      clearTimeout(navigateTimer);
+      cancelAnimation(screenOpacity);
+    };
+  }, [reducedMotion, screenOpacity]);
+
+  const fadeStyle = useAnimatedStyle(() => ({ opacity: screenOpacity.get() }));
 
   return (
-    <View style={styles.container}>
-      <StatusBar style="dark" />
-      <AutumnScenery />
-      <FallingLeaves />
+    <View style={styles.root}>
+      <Animated.View style={[styles.container, fadeStyle]}>
+        <StatusBar style="dark" />
+        <AutumnScenery />
+        <FallingLeaves />
 
-      <SafeAreaView style={styles.safeArea} edges={['top', 'right', 'bottom', 'left']}>
-        <View style={styles.content}>
-          <Reveal delay={100}>
-            <Text style={[styles.eyebrow, { fontSize: 13 * bodyScale }]}>THE SEASON OF</Text>
-          </Reveal>
-          <Reveal delay={250}>
-            <Text style={[styles.title, { fontSize: titleSize, lineHeight: titleSize * 1.05 }]}>
-              Autumn
-            </Text>
-          </Reveal>
-          <Reveal delay={450}>
-            <Text style={[styles.subtitle, { fontSize: 24 * bodyScale }]}>
-              A season of change and beauty
-            </Text>
-          </Reveal>
-          <Reveal delay={600}>
-            <LeafDivider />
-          </Reveal>
-          <Reveal delay={750}>
-            <Text style={[styles.description, { fontSize: 20 * bodyScale }]}>
-              Let the leaves fall, and enjoy the moment.
-            </Text>
-          </Reveal>
-        </View>
+        <SafeAreaView style={styles.safeArea} edges={['top', 'right', 'bottom', 'left']}>
+          <View style={styles.content}>
+            <Reveal delay={100}>
+              <Text style={[styles.eyebrow, { fontSize: 13 * bodyScale }]}>THE SEASON OF</Text>
+            </Reveal>
+            <Reveal delay={250}>
+              <Text style={[styles.title, { fontSize: titleSize, lineHeight: titleSize * 1.05 }]}>
+                Autumn
+              </Text>
+            </Reveal>
+            <Reveal delay={450}>
+              <Text style={[styles.subtitle, { fontSize: 24 * bodyScale }]}>
+                A season of change and beauty
+              </Text>
+            </Reveal>
+            <Reveal delay={600}>
+              <LeafDivider />
+            </Reveal>
+            <Reveal delay={750}>
+              <Text style={[styles.description, { fontSize: 20 * bodyScale }]}>
+                Let the leaves fall, and enjoy the moment.
+              </Text>
+            </Reveal>
+          </View>
 
-        <Reveal delay={1000}>
-          <Text style={styles.footer}>AUTUMN COLLECTION · 2026</Text>
-        </Reveal>
-      </SafeAreaView>
+          <Reveal delay={1000}>
+            <Text style={styles.footer}>AUTUMN COLLECTION · 2026</Text>
+          </Reveal>
+        </SafeAreaView>
+      </Animated.View>
     </View>
   );
 }
@@ -97,6 +127,10 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   reveal: {
     alignItems: 'center',
+  },
+  root: {
+    flex: 1,
+    backgroundColor: '#FFF8EF',
   },
   container: {
     flex: 1,
