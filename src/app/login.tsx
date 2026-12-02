@@ -1,12 +1,16 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
+import { StyleSheet, Text, View, type TextInputInstance } from 'react-native';
 
 import AuthButton from '@/components/AuthButton';
 import AuthInput from '@/components/AuthInput';
 import AuthLayout from '@/components/AuthLayout';
+import FormMessage from '@/components/FormMessage';
+import TextLink from '@/components/TextLink';
 import { AutumnColors } from '@/constants/autumn';
-import { useDemoSubmit } from '@/hooks/use-demo-submit';
+import { useAsyncAction } from '@/hooks/use-async-action';
+import { AppError, getErrorMessage } from '@/lib/errors';
+import { useAuth } from '@/providers/AuthProvider';
 import { hasErrors, validateEmail, validateRequired } from '@/utils/validation';
 
 interface LoginErrors {
@@ -15,12 +19,14 @@ interface LoginErrors {
 }
 
 export default function LoginScreen() {
+  const { signIn, resendVerification, configError, linkError, clearLinkError } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(true);
   const [errors, setErrors] = useState<LoginErrors>({});
+  const [needsConfirmation, setNeedsConfirmation] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const { loading, submit } = useDemoSubmit();
+  const login = useAsyncAction();
+  const resend = useAsyncAction();
   const passwordRef = useRef<TextInputInstance>(null);
 
   const handleLogin = () => {
@@ -29,14 +35,47 @@ export default function LoginScreen() {
       password: validateRequired(password, 'Please enter your password.'),
     };
     setErrors(nextErrors);
+    setNotice(null);
+    clearLinkError();
     if (hasErrors(nextErrors)) return;
 
-    // Demo only: any well-formed email and non-empty password signs in.
-    submit(() => router.replace('/dashboard'));
+    // On success the auth guard in the root layout moves to the Dashboard.
+    void login.run(async () => {
+      try {
+        await signIn(email, password);
+      } catch (error) {
+        setNeedsConfirmation(error instanceof AppError && error.code === 'email_not_confirmed');
+        throw error;
+      }
+    });
+  };
+
+  const handleResend = () => {
+    void resend.run(async () => {
+      try {
+        await resendVerification(email);
+        setNotice(`We sent a new confirmation link to ${email.trim()}.`);
+      } catch (error) {
+        setNotice(getErrorMessage(error));
+      }
+    });
   };
 
   return (
     <AuthLayout title="Welcome Back" subtitle="Sign in to continue your journey.">
+      <FormMessage message={linkError} />
+      <FormMessage message={login.error} />
+      {needsConfirmation ? (
+        <View style={styles.inlineAction}>
+          <TextLink
+            label={resend.pending ? 'Sending…' : 'Resend confirmation email'}
+            onPress={handleResend}
+            disabled={resend.pending}
+          />
+        </View>
+      ) : null}
+      <FormMessage message={notice} tone="info" />
+
       <AuthInput
         label="Email"
         value={email}
@@ -73,92 +112,33 @@ export default function LoginScreen() {
         onSubmitEditing={handleLogin}
       />
 
-      <View style={styles.optionsRow}>
-        <Pressable
-          onPress={() => setRememberMe((value) => !value)}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: rememberMe }}
-          hitSlop={6}
-          style={styles.remember}>
-          <View style={[styles.checkbox, rememberMe && styles.checkboxChecked]}>
-            {rememberMe ? <Text style={styles.checkmark}>✓</Text> : null}
-          </View>
-          <Text style={styles.optionText}>Remember me</Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => setNotice('Password reset is not available in this demo.')}
-          accessibilityRole="link"
-          hitSlop={6}>
-          <Text style={styles.link}>Forgot password?</Text>
-        </Pressable>
+      <View style={styles.forgotRow}>
+        <TextLink label="Forgot password?" onPress={() => router.push('/forgot-password')} />
       </View>
 
-      {notice ? (
-        <Text style={styles.notice} accessibilityLiveRegion="polite">
-          {notice}
-        </Text>
-      ) : null}
-
-      <AuthButton label="Login" onPress={handleLogin} loading={loading} />
+      <AuthButton
+        label="Login"
+        onPress={handleLogin}
+        loading={login.pending}
+        disabled={!!configError}
+      />
 
       <View style={styles.footer}>
         <Text style={styles.footerText}>Don&apos;t have an account?</Text>
-        <Pressable onPress={() => router.push('/register')} accessibilityRole="link" hitSlop={6}>
-          <Text style={styles.link}>Register</Text>
-        </Pressable>
+        <TextLink label="Register" onPress={() => router.push('/register')} />
       </View>
     </AuthLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  optionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 12,
+  inlineAction: {
+    marginTop: -8,
+    marginBottom: 16,
+  },
+  forgotRow: {
+    alignItems: 'flex-end',
     marginBottom: 12,
-  },
-  remember: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  checkbox: {
-    width: 20,
-    height: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: '#D8C2AE',
-    borderRadius: 6,
-    backgroundColor: AutumnColors.card,
-  },
-  checkboxChecked: {
-    borderColor: AutumnColors.primary,
-    backgroundColor: AutumnColors.primary,
-  },
-  checkmark: {
-    fontSize: 13,
-    lineHeight: 15,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  optionText: {
-    fontSize: 14,
-    color: AutumnColors.text,
-  },
-  link: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: AutumnColors.primary,
-  },
-  notice: {
-    marginBottom: 8,
-    fontSize: 13,
-    color: AutumnColors.muted,
   },
   footer: {
     flexDirection: 'row',

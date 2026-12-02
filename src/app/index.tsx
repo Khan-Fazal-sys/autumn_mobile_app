@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   cancelAnimation,
@@ -18,10 +18,11 @@ import AutumnScenery from '@/components/AutumnScenery';
 import FallingLeaves from '@/components/FallingLeaves';
 import { LEAF_PATHS } from '@/components/leaf-shapes';
 import { useHydratedWidth } from '@/hooks/use-hydrated-width';
+import { useAuth } from '@/providers/AuthProvider';
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 
-/** How long the intro stays fully visible before handing over to Login. */
+/** How long the intro stays fully visible before handing over to the app. */
 const INTRO_DURATION_MS = 5000;
 const INTRO_FADE_MS = 500;
 
@@ -62,17 +63,22 @@ export default function HomeScreen() {
   const bodyScale = Math.min(Math.max(width / 420, 1), 1.35);
   const reducedMotion = useReducedMotion();
   const screenOpacity = useSharedValue(1);
+  const { session } = useAuth();
+
+  // Reads the latest session when the timer fires, without restarting the timer.
+  const leaveIntro = useEffectEvent(() => {
+    router.replace(session ? '/dashboard' : '/login');
+  });
 
   // After 5 seconds, fade the scene out to the cream app background and replace
-  // the route, so Back can never return to the intro. Timers are cleared on unmount.
+  // the route (Dashboard if signed in, else Login), so Back can never return to
+  // the intro. Timers are cleared on unmount.
   useEffect(() => {
     const fadeDuration = reducedMotion ? 0 : INTRO_FADE_MS;
     const fadeTimer = setTimeout(() => {
       screenOpacity.set(withTiming(0, { duration: fadeDuration, easing: Easing.out(Easing.quad) }));
     }, INTRO_DURATION_MS);
-    const navigateTimer = setTimeout(() => {
-      router.replace('/login');
-    }, INTRO_DURATION_MS + fadeDuration);
+    const navigateTimer = setTimeout(leaveIntro, INTRO_DURATION_MS + fadeDuration);
 
     return () => {
       clearTimeout(fadeTimer);

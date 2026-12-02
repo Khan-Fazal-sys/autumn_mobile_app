@@ -16,6 +16,8 @@ interface AuthInputProps extends Omit<TextInputProps, 'style' | 'secureTextEntry
   error?: string;
   /** Masks the value and adds a Show/Hide button. */
   secure?: boolean;
+  /** Helper text under the field (e.g. a character counter), hidden while an error shows. */
+  hint?: string;
   ref?: Ref<TextInputInstance>;
 }
 
@@ -23,6 +25,7 @@ export default function AuthInput({
   label,
   error,
   secure = false,
+  hint,
   ref,
   onFocus,
   onBlur,
@@ -55,7 +58,7 @@ export default function AuthInput({
             setFocused(false);
             onBlur?.(event);
           }}
-          style={styles.input}
+          style={[styles.input, inputProps.multiline && styles.multiline]}
         />
         {secure ? (
           <Pressable
@@ -72,6 +75,8 @@ export default function AuthInput({
         <Text style={styles.error} accessibilityLiveRegion="polite">
           {error}
         </Text>
+      ) : hint ? (
+        <Text style={styles.hint}>{hint}</Text>
       ) : null}
     </View>
   );
@@ -110,6 +115,17 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     fontSize: 16,
     color: AutumnColors.text,
+  },
+  multiline: {
+    minHeight: 200,
+    textAlignVertical: 'top',
+    lineHeight: 24,
+  },
+  hint: {
+    marginTop: 6,
+    fontSize: 12,
+    color: AutumnColors.muted,
+    textAlign: 'right',
   },
   toggle: {
     paddingHorizontal: 14,

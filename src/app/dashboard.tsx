@@ -1,90 +1,73 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
+import AuthButton from '@/components/AuthButton';
 import DashboardCard from '@/components/DashboardCard';
-import { FALLING_LEAVES_CONFIG, type LeafShape } from '@/components/falling-leaves-config';
+import FeaturedIllustration from '@/components/FeaturedIllustration';
+import FormMessage from '@/components/FormMessage';
 import LeafIcon from '@/components/LeafIcon';
+import TextLink from '@/components/TextLink';
 import { AutumnColors, AutumnFonts, AutumnRadius, Breakpoints } from '@/constants/autumn';
+import EntryCard from '@/features/journal/components/EntryCard';
+import MoodSummary from '@/features/journal/components/MoodSummary';
+import StateView from '@/features/journal/components/StateView';
+import { MOODS } from '@/features/journal/journal.constants';
+import { useDashboardData } from '@/features/journal/journal.hooks';
+import type { JournalStats } from '@/features/journal/journal.types';
+import { useAsyncAction } from '@/hooks/use-async-action';
 import { useHydratedWidth } from '@/hooks/use-hydrated-width';
+import { useAuth } from '@/providers/AuthProvider';
 
-const STATS = [
-  { label: 'Total Leaves', value: String(FALLING_LEAVES_CONFIG.count) },
-  { label: 'Season', value: 'Autumn' },
-  { label: 'Status', value: 'Enjoying Life' },
-];
+function greetingFor(date: Date) {
+  const hour = date.getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
 
-const EXPLORE: { title: string; description: string; shape: LeafShape; color: string; tint: string }[] = [
-  {
-    title: 'Nature',
-    description: 'Quiet forest walks and crisp morning air.',
-    shape: 'oak',
-    color: '#A0662F',
-    tint: '#F7E9D8',
-  },
-  {
-    title: 'Colors',
-    description: 'Crimson, amber and gold in every tree.',
-    shape: 'maple',
-    color: AutumnColors.primary,
-    tint: '#FBE4D8',
-  },
-  {
-    title: 'Memories',
-    description: 'Warm drinks, long evenings and good company.',
-    shape: 'ginkgo',
-    color: '#D9A21B',
-    tint: '#FBF0D2',
-  },
-];
-
-/** Small static landscape for the featured card, in the same palette as the intro scenery. */
-function FeaturedIllustration() {
-  return (
-    <View style={styles.illustration} pointerEvents="none" accessibilityElementsHidden>
-      <LinearGradient
-        colors={['#CFD3C4', '#F1DDB4', '#F6C994']}
-        locations={[0, 0.55, 1]}
-        style={StyleSheet.absoluteFill}
-      />
-      <View style={styles.sun} />
-      <Svg
-        width="100%"
-        height="100%"
-        viewBox="0 0 400 200"
-        preserveAspectRatio="none"
-        style={StyleSheet.absoluteFill}>
-        <Path
-          d="M0 120C60 95 120 100 180 112C240 124 300 92 400 104V200H0Z"
-          fill="#D9A877"
-          fillOpacity={0.6}
-        />
-        <Path
-          d="M0 150C55 132 120 140 180 148C240 156 300 130 400 140V200H0Z"
-          fill="#B8743F"
-          fillOpacity={0.7}
-        />
-        <Path
-          d="M0 178C70 164 140 172 210 176C270 180 330 166 400 170V200H0Z"
-          fill="#7A4425"
-          fillOpacity={0.8}
-        />
-      </Svg>
-      <LeafIcon shape="maple" size={26} color="#D9480F" rotate={-20} style={styles.featureLeafA} />
-      <LeafIcon shape="ginkgo" size={20} color="#E0A800" rotate={25} style={styles.featureLeafB} />
-      <LeafIcon shape="oak" size={22} color="#B5651D" rotate={140} style={styles.featureLeafC} />
-    </View>
-  );
+function topMood(moodCounts: JournalStats['moodCounts']) {
+  let best: (typeof MOODS)[number] | null = null;
+  let bestCount = 0;
+  for (const mood of MOODS) {
+    const count = moodCounts[mood.value] ?? 0;
+    if (count > bestCount) {
+      best = mood;
+      bestCount = count;
+    }
+  }
+  return best;
 }
 
 export default function DashboardScreen() {
+  const { user, signOut } = useAuth();
   const width = useHydratedWidth();
   const isTablet = width >= Breakpoints.tablet;
   const isDesktop = width >= Breakpoints.desktop;
   const horizontalPadding = isDesktop ? 40 : isTablet ? 32 : 20;
+  const { data, error, loading, reload } = useDashboardData(user?.id ?? '');
+  const logout = useAsyncAction();
+
+  const metadataName = user?.user_metadata?.display_name;
+  const displayName =
+    data?.displayName ??
+    (typeof metadataName === 'string' && metadataName.trim() ? metadataName.trim() : null) ??
+    user?.email?.split('@')[0] ??
+    'friend';
+
+  const now = new Date();
+  const today = now.toLocaleDateString(undefined, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+  const favoriteMood = data ? topMood(data.stats.moodCounts) : null;
+
+  // Signing out flips the auth guard in the root layout, which opens Login.
+  const handleLogout = () => void logout.run(signOut);
 
   return (
     <View style={styles.screen}>
@@ -101,25 +84,32 @@ export default function DashboardScreen() {
           <SafeAreaView edges={['top', 'left', 'right']}>
             <View style={[styles.inner, { paddingHorizontal: horizontalPadding }]}>
               <View style={styles.headerRow}>
-                <View style={styles.avatar} accessibilityLabel="Profile">
-                  <Text style={styles.avatarText}>A</Text>
+                <View style={styles.avatar} accessibilityLabel={`Signed in as ${displayName}`}>
+                  <Text style={styles.avatarText}>{displayName.charAt(0).toUpperCase()}</Text>
                 </View>
                 <Pressable
-                  onPress={() => router.replace('/login')}
+                  onPress={handleLogout}
+                  disabled={logout.pending}
                   accessibilityRole="button"
+                  accessibilityState={{ busy: logout.pending }}
                   hitSlop={6}
                   style={({ pressed }) => [styles.logout, pressed && styles.logoutPressed]}>
-                  <Text style={styles.logoutText}>Log out</Text>
+                  {logout.pending ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.logoutText}>Log out</Text>
+                  )}
                 </Pressable>
               </View>
 
+              <Text style={styles.date}>{today}</Text>
               <Text
-                style={[styles.greeting, { fontSize: isTablet ? 46 : 36 }]}
+                style={[styles.greeting, { fontSize: isTablet ? 44 : 34 }]}
                 accessibilityRole="header">
-                Welcome to Autumn
+                {greetingFor(now)}, {displayName}
               </Text>
               <Text style={[styles.headerSubtitle, { fontSize: isTablet ? 22 : 19 }]}>
-                Enjoy the beauty of every season.
+                Your Autumn Journal awaits.
               </Text>
             </View>
           </SafeAreaView>
@@ -127,50 +117,103 @@ export default function DashboardScreen() {
 
         <SafeAreaView edges={['bottom', 'left', 'right']}>
           <View style={[styles.inner, styles.body, { paddingHorizontal: horizontalPadding }]}>
+            <FormMessage message={logout.error} />
+
             <DashboardCard style={[styles.featured, isTablet && styles.featuredWide]}>
               <View style={[styles.featuredText, isTablet && styles.featuredTextWide]}>
-                <Text style={styles.featuredEyebrow}>FEATURED</Text>
+                <Text style={styles.featuredEyebrow}>TODAY&apos;S PAGE</Text>
                 <Text style={styles.featuredTitle} accessibilityRole="header">
-                  Autumn Moments
+                  Write New Entry
                 </Text>
                 <Text style={styles.featuredDescription}>
-                  Slow down, enjoy the colors, and appreciate the little things.
+                  Slow down, notice the colours, and keep the little things.
                 </Text>
+                <AuthButton
+                  label="Write New Entry"
+                  onPress={() => router.push('/journal/new')}
+                  style={styles.featuredButton}
+                />
               </View>
               <View style={[styles.illustrationWrap, isTablet && styles.illustrationWrapWide]}>
                 <FeaturedIllustration />
               </View>
             </DashboardCard>
 
-            <View style={styles.statsRow}>
-              {STATS.map((stat) => (
-                <DashboardCard key={stat.label} style={styles.statCard}>
-                  <Text style={styles.statLabel}>{stat.label}</Text>
-                  <Text style={[styles.statValue, { fontSize: isTablet ? 30 : 22 }]}>
-                    {stat.value}
-                  </Text>
-                </DashboardCard>
-              ))}
-            </View>
+            {loading ? (
+              <StateView kind="loading" />
+            ) : error && !data ? (
+              <StateView kind="error" message={error} onRetry={reload} />
+            ) : data ? (
+              <>
+                <FormMessage message={error} />
+                <View style={styles.statsRow}>
+                  <DashboardCard style={styles.statCard}>
+                    <Text style={styles.statLabel}>Entries</Text>
+                    <Text style={[styles.statValue, { fontSize: isTablet ? 30 : 24 }]}>
+                      {data.stats.totalEntries}
+                    </Text>
+                  </DashboardCard>
+                  <Pressable
+                    style={styles.statPressable}
+                    onPress={() => router.push({ pathname: '/journal', params: { filter: 'favorites' } })}
+                    accessibilityRole="link"
+                    accessibilityLabel={`Favourites: ${data.stats.favoriteEntries}. Open favourite entries`}>
+                    {({ pressed }) => (
+                      <DashboardCard style={[styles.statCard, pressed && styles.pressed]}>
+                        <Text style={styles.statLabel}>Favourites ›</Text>
+                        <Text style={[styles.statValue, { fontSize: isTablet ? 30 : 24 }]}>
+                          ★ {data.stats.favoriteEntries}
+                        </Text>
+                      </DashboardCard>
+                    )}
+                  </Pressable>
+                  <DashboardCard style={styles.statCard}>
+                    <Text style={styles.statLabel}>Top mood</Text>
+                    <Text
+                      style={[styles.statValue, { fontSize: isTablet ? 24 : 18 }]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit>
+                      {favoriteMood ? `${favoriteMood.emoji} ${favoriteMood.label}` : '—'}
+                    </Text>
+                  </DashboardCard>
+                </View>
 
-            <Text style={styles.sectionTitle} accessibilityRole="header">
-              Explore Autumn
-            </Text>
-            <View style={[styles.exploreGrid, isTablet && styles.exploreGridWide]}>
-              {EXPLORE.map((item) => (
-                <DashboardCard
-                  key={item.title}
-                  style={[styles.exploreCard, isTablet && styles.exploreCardWide]}>
-                  <View style={[styles.exploreIcon, { backgroundColor: item.tint }]}>
-                    <LeafIcon shape={item.shape} size={28} color={item.color} />
+                <View style={[styles.columns, isDesktop && styles.columnsWide]}>
+                  <View style={[styles.column, isDesktop && styles.columnWide]}>
+                    <View style={styles.sectionHeader}>
+                      <Text style={styles.sectionTitle} accessibilityRole="header">
+                        Recent Entries
+                      </Text>
+                      {data.recent.length > 0 ? (
+                        <TextLink label="View all" onPress={() => router.push('/journal')} />
+                      ) : null}
+                    </View>
+                    {data.recent.length > 0 ? (
+                      <View style={styles.recentList}>
+                        {data.recent.map((entry) => (
+                          <EntryCard key={entry.id} entry={entry} />
+                        ))}
+                      </View>
+                    ) : (
+                      <DashboardCard>
+                        <Text style={styles.emptyText}>
+                          No entries yet. Your first page is waiting for you.
+                        </Text>
+                      </DashboardCard>
+                    )}
                   </View>
-                  <View style={styles.exploreText}>
-                    <Text style={styles.exploreTitle}>{item.title}</Text>
-                    <Text style={styles.exploreDescription}>{item.description}</Text>
+
+                  <View style={[styles.column, isDesktop && styles.columnWide]}>
+                    <Text style={[styles.sectionTitle, styles.sectionHeader]} accessibilityRole="header">
+                      Mood Summary
+                    </Text>
+                    <DashboardCard>
+                      <MoodSummary moodCounts={data.stats.moodCounts} />
+                    </DashboardCard>
                   </View>
-                </DashboardCard>
-              ))}
-            </View>
+                </View>
+              </>
+            ) : null}
           </View>
         </SafeAreaView>
       </ScrollView>
@@ -209,7 +252,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingTop: 16,
-    marginBottom: 24,
+    marginBottom: 20,
   },
   avatar: {
     width: 46,
@@ -227,8 +270,11 @@ const styles = StyleSheet.create({
     color: AutumnColors.primary,
   },
   logout: {
+    minWidth: 92,
+    minHeight: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: 18,
-    paddingVertical: 10,
     borderRadius: AutumnRadius.pill,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.6)',
@@ -242,7 +288,15 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#FFFFFF',
   },
+  date: {
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: 0.6,
+    color: 'rgba(255,255,255,0.85)',
+    textTransform: 'uppercase',
+  },
   greeting: {
+    marginTop: 4,
     fontFamily: AutumnFonts.heading,
     color: '#FFFFFF',
   },
@@ -288,52 +342,34 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     color: AutumnColors.muted,
   },
+  featuredButton: {
+    marginTop: 18,
+    alignSelf: 'flex-start',
+  },
   illustrationWrap: {
-    height: 150,
+    height: 140,
   },
   illustrationWrapWide: {
     flex: 1,
     height: 'auto',
-    minHeight: 200,
-  },
-  illustration: {
-    flex: 1,
-    overflow: 'hidden',
-  },
-  sun: {
-    position: 'absolute',
-    top: '16%',
-    right: '20%',
-    width: 46,
-    height: 46,
-    borderRadius: AutumnRadius.pill,
-    backgroundColor: '#FFF1CF',
-    boxShadow: '0px 0px 30px rgba(255, 227, 163, 0.9)',
-  },
-  featureLeafA: {
-    position: 'absolute',
-    top: '18%',
-    left: '14%',
-  },
-  featureLeafB: {
-    position: 'absolute',
-    top: '42%',
-    left: '46%',
-  },
-  featureLeafC: {
-    position: 'absolute',
-    top: '10%',
-    left: '62%',
+    minHeight: 220,
   },
   statsRow: {
     flexDirection: 'row',
     gap: 12,
     marginTop: 16,
   },
+  statPressable: {
+    flex: 1,
+    minWidth: 0,
+  },
   statCard: {
     flex: 1,
     minWidth: 0,
     paddingHorizontal: 14,
+  },
+  pressed: {
+    opacity: 0.85,
   },
   statLabel: {
     fontSize: 12,
@@ -346,49 +382,40 @@ const styles = StyleSheet.create({
     fontFamily: AutumnFonts.heading,
     color: AutumnColors.primary,
   },
+  columns: {
+    marginTop: 16,
+    gap: 16,
+  },
+  columnsWide: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 24,
+  },
+  column: {
+    width: '100%',
+  },
+  columnWide: {
+    flex: 1,
+    width: 'auto',
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 16,
+    marginBottom: 12,
+  },
   sectionTitle: {
-    marginTop: 32,
-    marginBottom: 14,
     fontFamily: AutumnFonts.heading,
     fontSize: 28,
     color: AutumnColors.text,
   },
-  exploreGrid: {
+  recentList: {
     gap: 12,
   },
-  exploreGridWide: {
-    flexDirection: 'row',
-  },
-  exploreCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
-  exploreCardWide: {
-    flex: 1,
-    flexDirection: 'column',
-    alignItems: 'flex-start',
-    padding: 22,
-  },
-  exploreIcon: {
-    width: 52,
-    height: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 16,
-  },
-  exploreText: {
-    flexShrink: 1,
-  },
-  exploreTitle: {
-    fontFamily: AutumnFonts.heading,
-    fontSize: 22,
-    color: AutumnColors.text,
-  },
-  exploreDescription: {
-    marginTop: 2,
-    fontSize: 14,
-    lineHeight: 20,
+  emptyText: {
+    fontSize: 15,
+    lineHeight: 22,
     color: AutumnColors.muted,
   },
 });

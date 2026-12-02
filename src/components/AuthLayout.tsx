@@ -11,6 +11,9 @@ import {
   Breakpoints,
 } from '@/constants/autumn';
 import { useHydratedWidth } from '@/hooks/use-hydrated-width';
+import { useAuth } from '@/providers/AuthProvider';
+
+import FormMessage from './FormMessage';
 
 import LeafIcon from './LeafIcon';
 
@@ -20,10 +23,11 @@ interface AuthLayoutProps {
   children: ReactNode;
 }
 
-/** Cream background, leaf accents and a centred card shared by Login and Register. */
+/** Cream background, leaf accents and a centred card shared by the auth screens. */
 export default function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
   const width = useHydratedWidth();
   const isWide = width >= Breakpoints.tablet;
+  const { configError } = useAuth();
 
   return (
     <View style={styles.screen}>
@@ -60,6 +64,10 @@ export default function AuthLayout({ title, subtitle, children }: AuthLayoutProp
                 {title}
               </Text>
               <Text style={styles.subtitle}>{subtitle}</Text>
+              <FormMessage
+                tone="info"
+                message={configError ? `Supabase is not configured yet. ${configError}` : null}
+              />
               {children}
             </View>
           </ScrollView>

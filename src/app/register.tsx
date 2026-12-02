@@ -1,23 +1,31 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
+import { StyleSheet, Text, View, type TextInputInstance } from 'react-native';
 
 import AuthButton from '@/components/AuthButton';
 import AuthInput from '@/components/AuthInput';
 import AuthLayout from '@/components/AuthLayout';
+import FormMessage from '@/components/FormMessage';
+import TextLink from '@/components/TextLink';
 import { AutumnColors } from '@/constants/autumn';
-import { useDemoSubmit } from '@/hooks/use-demo-submit';
+import { useAsyncAction } from '@/hooks/use-async-action';
+import { getErrorMessage } from '@/lib/errors';
+import { useAuth } from '@/providers/AuthProvider';
 import {
   hasErrors,
   MIN_PASSWORD_LENGTH,
   validateEmail,
+  validateNewPassword,
   validateRequired,
 } from '@/utils/validation';
 
 type Field = 'name' | 'email' | 'password' | 'confirmPassword';
 type RegisterErrors = Partial<Record<Field, string>>;
 
+const MAX_NAME_LENGTH = 80;
+
 export default function RegisterScreen() {
+  const { signUp, resendVerification, configError } = useAuth();
   const [values, setValues] = useState<Record<Field, string>>({
     name: '',
     email: '',
@@ -25,7 +33,10 @@ export default function RegisterScreen() {
     confirmPassword: '',
   });
   const [errors, setErrors] = useState<RegisterErrors>({});
-  const { loading, submit } = useDemoSubmit();
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const register = useAsyncAction();
+  const resend = useAsyncAction();
   const emailRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
   const confirmRef = useRef<TextInputInstance>(null);
@@ -38,41 +49,72 @@ export default function RegisterScreen() {
   const handleRegister = () => {
     const { name, email, password, confirmPassword } = values;
     const nextErrors: RegisterErrors = {
-      name: validateRequired(name, 'Please enter your full name.'),
+      name:
+        validateRequired(name, 'Please enter your name.') ??
+        (name.trim().length > MAX_NAME_LENGTH
+          ? `Name must be ${MAX_NAME_LENGTH} characters or fewer.`
+          : undefined),
       email: validateEmail(email),
-      password: !password
-        ? 'Please create a password.'
-        : password.length < MIN_PASSWORD_LENGTH
-          ? `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`
-          : undefined,
-      confirmPassword: !confirmPassword
-        ? 'Please confirm your password.'
-        : confirmPassword !== password
-          ? 'Passwords do not match.'
-          : undefined,
+      ...validateNewPassword(password, confirmPassword),
     };
     setErrors(nextErrors);
     if (hasErrors(nextErrors)) return;
 
-    // Demo only: no account is created. Clear Login off the stack so Back
-    // from the Dashboard doesn't return to the auth screens.
-    submit(() => {
-      if (router.canDismiss()) router.dismissAll();
-      router.replace('/dashboard');
+    void register.run(async () => {
+      const result = await signUp({ displayName: name, email, password });
+      // Without email confirmation Supabase signs the user in straight away and
+      // the auth guard moves to the Dashboard. Otherwise ask them to check email.
+      if (result.needsEmailConfirmation) setSentTo(email.trim());
     });
   };
 
+  const handleResend = () => {
+    if (!sentTo) return;
+    void resend.run(async () => {
+      try {
+        await resendVerification(sentTo);
+        setNotice('A new confirmation link is on its way.');
+      } catch (error) {
+        setNotice(getErrorMessage(error));
+      }
+    });
+  };
+
+  if (sentTo) {
+    return (
+      <AuthLayout title="Check Your Email" subtitle="One last step before your journal opens.">
+        <Text style={styles.body}>
+          We sent a confirmation link to <Text style={styles.bold}>{sentTo}</Text>. Open it on
+          this device to activate your account, then sign in.
+        </Text>
+        <FormMessage message={notice} tone="info" />
+        <AuthButton label="Back to Login" onPress={() => router.dismissTo('/login')} />
+        <View style={styles.footer}>
+          <Text style={styles.footerText}>Didn&apos;t get it?</Text>
+          <TextLink
+            label={resend.pending ? 'Sending…' : 'Resend email'}
+            onPress={handleResend}
+            disabled={resend.pending}
+          />
+        </View>
+      </AuthLayout>
+    );
+  }
+
   return (
     <AuthLayout title="Create Account" subtitle="Start your autumn journey.">
+      <FormMessage message={register.error} />
+
       <AuthInput
-        label="Full Name"
+        label="Display Name"
         value={values.name}
         onChangeText={update('name')}
         error={errors.name}
-        placeholder="Your name"
+        placeholder="What should we call you?"
         autoCapitalize="words"
         autoComplete="name"
         textContentType="name"
+        maxLength={MAX_NAME_LENGTH}
         returnKeyType="next"
         onSubmitEditing={() => emailRef.current?.focus()}
         submitBehavior="submit"
@@ -123,19 +165,32 @@ export default function RegisterScreen() {
         onSubmitEditing={handleRegister}
       />
 
-      <AuthButton label="Create Account" onPress={handleRegister} loading={loading} />
+      <AuthButton
+        label="Create Account"
+        onPress={handleRegister}
+        loading={register.pending}
+        disabled={!!configError}
+      />
 
       <View style={styles.footer}>
         <Text style={styles.footerText}>Already have an account?</Text>
-        <Pressable onPress={() => router.dismissTo('/login')} accessibilityRole="link" hitSlop={6}>
-          <Text style={styles.link}>Login</Text>
-        </Pressable>
+        <TextLink label="Login" onPress={() => router.dismissTo('/login')} />
       </View>
     </AuthLayout>
   );
 }
 
 const styles = StyleSheet.create({
+  body: {
+    marginBottom: 20,
+    fontSize: 15,
+    lineHeight: 23,
+    color: AutumnColors.text,
+    textAlign: 'center',
+  },
+  bold: {
+    fontWeight: '700',
+  },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -146,10 +201,5 @@ const styles = StyleSheet.create({
   footerText: {
     fontSize: 14,
     color: AutumnColors.muted,
-  },
-  link: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: AutumnColors.primary,
   },
 });
