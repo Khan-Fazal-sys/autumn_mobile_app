@@ -1,130 +1,253 @@
-# Autumn 🍂
+# Autumn Journal
 
-A calm, single-screen **Expo / React Native** app showing an autumn scene with falling leaves. Maple, oak, birch and ginkgo leaves tumble and drift over a warm sky and rolling hills, and the title fades in on top.
+**Autumn Journal** is a cross-platform private journaling app built with Expo and React Native. It combines an animated autumn introduction with Supabase authentication and a responsive journal for creating, editing, favouriting, browsing and deleting entries with optional private photos.
 
-It runs on **Android, iOS and the web** from one TypeScript codebase.
+The app currently supports Android, iOS and web from a single TypeScript codebase.
 
-| | |
+| Area | Technology |
 | --- | --- |
-| Framework | Expo SDK 58, React Native 0.88, React 19 |
-| Routing | Expo Router (file-based, typed routes) |
-| Animation | React Native Reanimated 4 (UI-thread worklets) |
+| Framework | Expo SDK 58, React Native 0.88.1, React 19.3 |
+| Routing | Expo Router with protected file-based routes |
+| Backend | Supabase Auth, Postgres, RPC, and Storage |
+| Styling | React Native `StyleSheet` and autumn design constants |
+| Animation | React Native Reanimated 4 |
 | Graphics | `react-native-svg`, `expo-linear-gradient` |
-| Web leaves | [`falling-leaves`](https://www.npmjs.com/package/falling-leaves) (canvas) |
-| Font | Cormorant Garamond (`@expo-google-fonts`) |
-| Builds | EAS Build (`eas.json`) |
+| Images | `expo-image-picker` and private Supabase Storage |
+| Web leaves | `falling-leaves` canvas package |
+| Fonts | Cormorant Garamond via `@expo-google-fonts/cormorant-garamond` |
+| Builds | EAS Build and EAS Submit |
 
-## Getting started
+## Features
+
+- Animated five-second autumn introduction that routes to the dashboard or login.
+- Email/password registration and sign-in.
+- Email verification, resend verification, password reset and password update flows.
+- Session persistence across app launches.
+- Protected authenticated routes and automatic login/logout navigation.
+- A dashboard with greeting, total entries, favourites count, top mood and recent entries.
+- Journal entry listing with pagination and an all/favourites filter.
+- Create, read, update and delete journal entries.
+- Entry title, date, mood, text content and favourite status.
+- Up to three photos per entry, limited to 5 MB each.
+- Supported photo types: JPEG, PNG, WebP, HEIC and HEIF.
+- Private photo storage with short-lived signed URLs.
+- Responsive layouts for phones, tablets and desktop web.
+- Reduced-motion support for native and web leaf animations.
+
+## Requirements
+
+- Node.js and npm
+- A Supabase project
+- Android Studio for Android development, Xcode for iOS development, or an EAS build
+
+## Local setup
+
+Install dependencies:
 
 ```bash
 npm install
-npx expo start
 ```
 
-Then press **a** for Android, **i** for iOS or **w** for web.
-
-The project includes `expo-dev-client`, so on a physical device or emulator use a **development build** rather than Expo Go:
+Create `.env.local` from the example:
 
 ```bash
-npx eas-cli@latest build --profile development --platform android
-# or build locally (needs Android Studio / Xcode)
-npx expo run:android
+cp .env.example .env.local
 ```
 
-### Useful scripts
+Set these public values from **Supabase Dashboard → Project Settings → API**:
 
-| Command | What it does |
-| --- | --- |
-| `npm start` | Start the Metro dev server |
-| `npm run android` / `ios` / `web` | Start and open on a platform |
-| `npm run lint` | Lint with ESLint (`expo lint`) |
-| `npx tsc --noEmit` | Typecheck |
-| `npx expo-doctor` | Check dependency / config health |
-
-## How it works
-
+```dotenv
+EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable-key>
 ```
+
+Use only the publishable key in Expo. Never put a service-role key or database password in `.env.local`, `app.json`, source code or an Expo public bundle.
+
+Restart the Expo server after changing environment variables:
+
+```bash
+npm start
+```
+
+Press `a` for Android, `i` for iOS or `w` for web.
+
+## Supabase setup
+
+Run the SQL migration in `supabase/migrations/20261202000000_autumn_journal.sql` using the Supabase SQL Editor or your normal migration workflow.
+
+The migration creates:
+
+- `profiles`
+- `journal_entries`
+- `journal_media`
+- `get_journal_stats()` for dashboard statistics
+- Profile and journal signup/update triggers
+- Row Level Security policies
+- The private `journal-media` storage bucket
+- Storage upload, read and delete policies
+
+The database policies ensure users can only access their own profile, entries and media. Journal ownership defaults to `auth.uid()`; the app does not use a trusted user ID for database ownership.
+
+Configure Supabase Auth URL settings for local and production environments:
+
+- Add the web app origin to **Redirect URLs**.
+- Add the app deep-link scheme `khanfazal://` for native email verification and password-reset links.
+- Enable email confirmation if account verification is required.
+
+## Project structure
+
+```text
 src/
 ├── app/
-│   ├── _layout.tsx          Root: loads fonts, holds the splash screen, renders a headerless Stack
-│   └── index.tsx            Home screen: scenery → leaves → animated title
-├── components/
-│   ├── AutumnScenery.tsx    Sky gradient, sun glow and three layers of SVG hills
-│   ├── FallingLeaves.tsx    Native leaves (Android/iOS): Reanimated + SVG
-│   ├── FallingLeaves.web.tsx  Web leaves: canvas via the falling-leaves package
-│   ├── falling-leaves-config.ts  Shared settings for both leaf versions
-│   └── leaf-shapes.ts       SVG paths for maple, oak, birch and ginkgo leaves
-└── hooks/
-    └── use-hydrated-width.ts  Server-render-safe window width for the web
+│   ├── _layout.tsx                  Root provider and protected route stack
+│   ├── index.tsx                    Animated introduction screen
+│   ├── login.tsx                    Sign-in
+│   ├── register.tsx                 Registration
+│   ├── forgot-password.tsx          Password-reset request
+│   ├── reset-password.tsx           Password update
+│   ├── dashboard.tsx                Stats and recent entries
+│   └── journal/
+│       ├── index.tsx                All/favourite entry list
+│       ├── new.tsx                  Create entry
+│       ├── [id].tsx                 Entry detail
+│       └── edit/[id].tsx            Edit entry
+├── components/                      Shared UI and autumn artwork
+├── constants/                       Shared autumn colours, fonts and layout constants
+├── features/
+│   ├── auth/                        Auth services and types
+│   └── journal/                     Journal, media and dashboard logic
+├── hooks/                           Shared async and responsive hooks
+├── lib/                             Supabase client, storage, errors and utilities
+├── providers/                       Auth state and session provider
+└── types/                           Generated-style application database types
 ```
 
-### Screen layers
+Routes use the Expo Router convention under `src/app`. Non-route UI, services and hooks belong outside that directory.
 
-`src/app/index.tsx` stacks three layers:
+## Routing and authentication
 
-1. **`AutumnScenery`**: a static background (gradient sky, radial sun glow, hills). Its sizes are percentages, so the web server render and the browser always agree.
-2. **`FallingLeaves`**: the animated leaves, which never block touches (`pointerEvents="none"`).
-3. **Content**: the title, subtitle, leaf divider and footer inside a `SafeAreaView`. Each block fades and rises into place one after another. The type scales with screen width, from phone up to desktop.
+`src/app/_layout.tsx` waits for fonts and the stored session before mounting the route stack.
 
-### Falling leaves: one component per platform
+Public routes:
 
-Metro chooses the file by platform extension:
+- `/`
+- `/reset-password`
 
-- **Android / iOS: `FallingLeaves.tsx`**
-  - Each leaf is a layered SVG: a stem, a gradient-filled blade, a light-to-shadow sheen and a vein pattern.
-  - One Reanimated shared value per leaf loops from 0 to 1. A worklet turns it into the fall, the wind drift, a sine-wave sway, spin, and a 3D `rotateY` tumble.
-  - Everything runs on the UI thread with `transform` only. Leaves are cached as hardware textures on Android (`renderToHardwareTextureAndroid`), so the animation stays smooth.
-  - **Depth / parallax:** every leaf has a `depth`. Far leaves are smaller, slower and fainter, and are drawn behind near ones.
-  - The layout is seeded and deterministic, so the scene is the same on every launch.
-  - With the system's **Reduce Motion** setting on, leaves stay still.
-- **Web: `FallingLeaves.web.tsx`** draws the same shapes, colors and motion settings on a canvas. It also respects `prefers-reduced-motion`.
+Auth-only routes:
 
-### Customising
+- `/login`
+- `/register`
+- `/forgot-password`
 
-Most tweaks live in **`src/components/falling-leaves-config.ts`** and apply to both platforms:
+Authenticated routes:
 
-```ts
-export const FALLING_LEAVES_CONFIG = {
-  count: 36,                 // leaves on screen
-  size: [20, 40],            // px
-  speed: [0.6, 1.5],         // px per frame at 60fps
-  wind: [-0.4, 0.7],         // sideways drift, negative = left
-  sway: [0.4, 1.4],
-  rotationSpeed: [-1.5, 1.5],// degrees per frame
-  opacity: 0.92,
-  shapes: ['maple', 'oak', 'birch', 'ginkgo'],
-  colors: ['#d9480f', '#e8590c', '#f08c00', ...],
-};
+- `/dashboard`
+- `/journal`
+- `/journal/new`
+- `/journal/[id]`
+- `/journal/edit/[id]`
+
+Expo Router protected groups send signed-out users to `/login` and signed-in users away from auth pages to `/dashboard`. Native auth email links use the `khanfazal` scheme; web auth links are handled from the current page URL.
+
+## Introduction and animation
+
+`src/app/index.tsx` shows the autumn scene for five seconds and then fades into `/dashboard` for an authenticated session or `/login` otherwise.
+
+Metro selects the platform implementation of the falling-leaf component:
+
+- `FallingLeaves.tsx` uses Reanimated and SVG on Android and iOS.
+- `FallingLeaves.web.tsx` uses a canvas implementation on web.
+
+Animation settings live in `src/components/falling-leaves-config.ts`. The scene is responsive, seeded for deterministic placement, and respects system reduced-motion preferences.
+
+## Useful commands
+
+| Command | Use |
+| --- | --- |
+| `npm start` | Start the Metro development server |
+| `npm run android` | Open the app on Android |
+| `npm run ios` | Open the app on iOS |
+| `npm run web` | Open the web app |
+| `npm run lint` | Run ESLint through Expo |
+| `npx tsc --noEmit` | Run TypeScript type checking |
+| `npx expo-doctor` | Check Expo dependency and configuration health |
+
+Run lint and type checking before committing or building:
+
+```bash
+npm run lint
+npx tsc --noEmit
 ```
 
-- Background colors and hills: `src/components/AutumnScenery.tsx`
-- Text, fonts and entrance timing: `src/app/index.tsx`
-- Leaf artwork (native): `src/components/leaf-shapes.ts`
+## App identity and icons
 
-## Building & releasing
+The app identity is configured in `app.json`:
 
-Builds run in the cloud with [EAS](https://docs.expo.dev/eas/). The profiles are in `eas.json`:
+- App name: `Autumn Journal`
+- iOS bundle identifier: `com.khanfazal719.khanfazal`
+- Android package: `com.khanfazal719.khanfazal`
+- Deep-link scheme: `khanfazal`
+
+Prepared Autumn icon assets are stored in:
+
+- `assets/images/Autumn/ios/`
+- `assets/images/Autumn/android/`
+- `assets/images/Autumn/web/`
+
+Expo uses the 1024px iOS marketing icon and the xxxhdpi Android foreground, background and monochrome assets for generated native assets. The web favicon uses the 512px icon.
+
+Keep the iOS bundle identifier and Android package unchanged after a store listing is published. Changing either creates a different app identity. The app name and icon can be changed in `app.json` and rebuilt.
+
+## Building and releasing
+
+EAS profiles are defined in `eas.json`:
 
 | Profile | Use |
 | --- | --- |
-| `development` | Dev client for day-to-day work, internal distribution |
-| `preview` | Installable test build (APK / ad-hoc) for testers |
-| `production` | Store build; the build number increments automatically |
+| `development` | Development client for internal testing |
+| `preview` | Installable internal build |
+| `preview-apk` | Android APK for internal testing |
+| `production` | Store build; Android and iOS build numbers auto-increment remotely |
+
+Install and run EAS CLI as needed:
 
 ```bash
+npx eas-cli@latest build --profile development --platform android
 npx eas-cli@latest build --profile preview --platform android
+npx eas-cli@latest build --profile preview-apk --platform android
 npx eas-cli@latest build --profile production --platform all
-npx eas-cli@latest submit --platform android
 ```
 
-> **Android package name:** `app.json` does not set `android.package` yet. Add `"package": "com.khanfazal.app"` to the `android` section of `app.json` before your first Android build. The stray `android.package` file in the repo root has the intended value and can then be deleted.
+Submit a completed production build:
 
-The web version is server-rendered (`web.output: "server"`). Export it with `npx expo export --platform web`.
+```bash
+npx eas-cli@latest submit --platform android
+npx eas-cli@latest submit --platform ios
+```
 
-## Notes
+For local native builds:
 
-- `ios/` and `android/` are generated by Expo prebuild (Continuous Native Generation). Don't edit them by hand; configure native settings in `app.json`.
-- Some starter-template files (`themed-text`, `themed-view`, `collapsible`, `animated-icon`, `hint-row`, `web-badge`, `external-link`, `use-theme`, `constants/theme.ts`) aren't used by the current screen.
+```bash
+npx expo run:android
+npx expo run:ios
+```
+
+Native directories are generated during prebuild and continuous native generation. Configure native behavior in `app.json` and Expo config plugins rather than editing `ios/` or `android/` by hand.
+
+The web output is server-rendered. Export it with:
+
+```bash
+npx expo export --platform web
+```
+
+## Troubleshooting
+
+- If environment-variable changes are not visible, stop and restart the Expo server.
+- If authentication is unavailable, verify `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+- If entries or photos return permission errors, confirm the migration ran and Row Level Security policies exist.
+- If native email links do not open the app, verify the redirect URLs and `khanfazal` scheme.
+- If Expo reports incompatible native dependencies, run `npx expo install --fix`.
+- A development build or preview build is required to test native modules and splash-screen behavior; Expo Go only includes Expo's bundled native modules.
 
 ## License
 

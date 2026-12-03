@@ -1,3 +1,4 @@
+
 {
   "cli": {
     "version": ">= 27.11.0",
@@ -10,6 +11,12 @@
     },
     "preview": {
       "distribution": "internal"
+    },
+    "preview-apk": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
     },
     "production": {
       "autoIncrement": true
