@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useObserve } from 'expo-observe';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useEffectEvent, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -57,6 +58,7 @@ function LeafDivider() {
 }
 
 export default function HomeScreen() {
+  const { markInteractive } = useObserve();
   const width = useHydratedWidth();
   // Scale the title with the screen: ~64pt on phones, up to 132pt on desktop.
   const titleSize = Math.min(Math.max(width * 0.18, 64), 132);
@@ -74,6 +76,7 @@ export default function HomeScreen() {
   // the route (Dashboard if signed in, else Login), so Back can never return to
   // the intro. Timers are cleared on unmount.
   useEffect(() => {
+    const interactiveTimer = setTimeout(markInteractive, 1900);
     const fadeDuration = reducedMotion ? 0 : INTRO_FADE_MS;
     const fadeTimer = setTimeout(() => {
       screenOpacity.set(withTiming(0, { duration: fadeDuration, easing: Easing.out(Easing.quad) }));
@@ -81,11 +84,12 @@ export default function HomeScreen() {
     const navigateTimer = setTimeout(leaveIntro, INTRO_DURATION_MS + fadeDuration);
 
     return () => {
+      clearTimeout(interactiveTimer);
       clearTimeout(fadeTimer);
       clearTimeout(navigateTimer);
       cancelAnimation(screenOpacity);
     };
-  }, [reducedMotion, screenOpacity]);
+  }, [markInteractive, reducedMotion, screenOpacity]);
 
   const fadeStyle = useAnimatedStyle(() => ({ opacity: screenOpacity.get() }));
 

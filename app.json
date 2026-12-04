@@ -1,8 +1,9 @@
+
 {
   "expo": {
     "name": "Autumn Journal",
     "slug": "khan-fazal",
-    "version": "1.0.0",
+    "version": "1.0.3",
     "orientation": "portrait",
     "icon": "./assets/images/Autumn/ios/AppIcon~ios-marketing.png",
     "scheme": "khanfazal",
@@ -10,6 +11,8 @@
     "ios": {
       "icon": "./assets/images/Autumn/ios/AppIcon~ios-marketing.png",
       "bundleIdentifier": "com.khanfazal719.khanfazal",
+      "buildNumber": "1",
+      "supportsTablet": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -32,13 +35,14 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "backgroundColor": "#F1DDB4",
+          "image": "./assets/images/Autumn/android/res/mipmap-xxxhdpi/ic_launcher_foreground.png",
+          "imageWidth": 150
         }
       ],
       "expo-secure-store",
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-observe"
     ],
     "experiments": {
       "typedRoutes": true,

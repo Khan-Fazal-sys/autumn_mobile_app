@@ -17,6 +17,7 @@
     "expo-image-picker": "~58.0.10",
     "expo-linear-gradient": "~58.0.4",
     "expo-linking": "~58.0.17",
+    "expo-observe": "~58.1.0",
     "expo-router": "~58.0.34",
     "expo-secure-store": "~58.0.3",
     "expo-splash-screen": "~58.0.15",
@@ -45,7 +46,7 @@
   },
   "scripts": {
     "start": "expo start",
-    "start:phone": "expo start --go --tunnel",
+    "start:phone": "expo start --dev-client --tunnel",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo start --android",
     "ios": "expo start --ios",

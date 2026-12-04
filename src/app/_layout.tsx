@@ -2,6 +2,8 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { Stack } from 'expo-router';
 import { useEffect } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { Observe, ObserveRoot } from 'expo-observe';
 
 import { CormorantGaramond_400Regular } from '@expo-google-fonts/cormorant-garamond/400Regular';
 import { CormorantGaramond_400Regular_Italic } from '@expo-google-fonts/cormorant-garamond/400Regular_Italic';
@@ -11,7 +13,13 @@ import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 
 void SplashScreen.preventAutoHideAsync();
 
-export default function RootLayout() {
+Observe.configure({
+  integrations: {
+    'expo-router': { filteredParams: ['id'] },
+  },
+});
+
+function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     CormorantGaramond_400Regular,
     CormorantGaramond_400Regular_Italic,
@@ -23,11 +31,45 @@ export default function RootLayout() {
   }
 
   return (
-    <AuthProvider>
-      <RootNavigator fontsReady={fontsLoaded} />
-    </AuthProvider>
+    <ObserveRoot errorBoundaryFallback={<ObserveFallback />}>
+      <AuthProvider>
+        <RootNavigator fontsReady={fontsLoaded} />
+      </AuthProvider>
+    </ObserveRoot>
   );
 }
+
+export function ObserveFallback() {
+  return (
+    <View style={styles.errorFallback}>
+      <Text style={styles.errorTitle}>Something went wrong</Text>
+      <Text style={styles.errorMessage}>Please close and reopen the app.</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  errorFallback: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+    backgroundColor: '#FFF8EF',
+  },
+  errorTitle: {
+    color: '#3B2417',
+    fontSize: 20,
+    fontWeight: '600',
+  },
+  errorMessage: {
+    marginTop: 8,
+    color: '#6A4430',
+    fontSize: 15,
+    textAlign: 'center',
+  },
+});
+
+export default RootLayout;
 
 function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
   const { session, isLoading } = useAuth();

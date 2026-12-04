@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useObserve } from 'expo-observe';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View, type TextInputInstance } from 'react-native';
 
 import AuthButton from '@/components/AuthButton';
@@ -19,6 +20,7 @@ interface LoginErrors {
 }
 
 export default function LoginScreen() {
+  const { markInteractive } = useObserve();
   const { signIn, resendVerification, configError, linkError, clearLinkError } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -28,6 +30,10 @@ export default function LoginScreen() {
   const login = useAsyncAction();
   const resend = useAsyncAction();
   const passwordRef = useRef<TextInputInstance>(null);
+
+  useEffect(() => {
+    markInteractive();
+  }, [markInteractive]);
 
   const handleLogin = () => {
     const nextErrors: LoginErrors = {

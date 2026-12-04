@@ -1,6 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
+import { useObserve } from 'expo-observe';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -42,6 +44,7 @@ function topMood(moodCounts: JournalStats['moodCounts']) {
 }
 
 export default function DashboardScreen() {
+  const { markInteractive } = useObserve();
   const { user, signOut } = useAuth();
   const width = useHydratedWidth();
   const isTablet = width >= Breakpoints.tablet;
@@ -49,6 +52,12 @@ export default function DashboardScreen() {
   const horizontalPadding = isDesktop ? 40 : isTablet ? 32 : 20;
   const { data, error, loading, reload } = useDashboardData(user?.id ?? '');
   const logout = useAsyncAction();
+
+  useEffect(() => {
+    if (!loading) {
+      markInteractive();
+    }
+  }, [loading, markInteractive]);
 
   const metadataName = user?.user_metadata?.display_name;
   const displayName =

@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useObserve } from 'expo-observe';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, type TextInputInstance } from 'react-native';
 
 import AuthButton from '@/components/AuthButton';
@@ -17,12 +18,17 @@ import { hasErrors, MIN_PASSWORD_LENGTH, validateNewPassword } from '@/utils/val
  * handled by the AuthProvider), which allows setting a new password here.
  */
 export default function ResetPasswordScreen() {
+  const { markInteractive } = useObserve();
   const { session, updatePassword, linkError } = useAuth();
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [errors, setErrors] = useState<{ password?: string; confirmPassword?: string }>({});
   const save = useAsyncAction();
   const confirmRef = useRef<TextInputInstance>(null);
+
+  useEffect(() => {
+    markInteractive();
+  }, [markInteractive]);
 
   if (!session) {
     return (
